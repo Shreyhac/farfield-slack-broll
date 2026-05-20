@@ -1,0 +1,645 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=1920, height=1080" />
+<script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { width:1920px; height:1080px; overflow:hidden; background:#0a0710;
+    font-family:"Inter",-apple-system,"Segoe UI",sans-serif; }
+
+  #root { position:relative; width:1920px; height:1080px; }
+
+  /* ── BACKGROUND ── */
+  #bg { position:absolute; inset:0; z-index:0;
+    background:url('../bg_scene4.png') center/cover no-repeat; }
+  #scrim { position:absolute; inset:0; z-index:1;
+    background:radial-gradient(ellipse at 50% 44%, transparent 56%, rgba(120,92,112,0.12) 100%); }
+
+  /* ── 3D STAGE / CAMERA ── */
+  #stage { position:absolute; inset:0; z-index:2;
+    perspective:2600px; perspective-origin:50% 50%; }
+  #camera { position:absolute; inset:0; transform-style:preserve-3d;
+    transform-origin:50% 50%; }
+
+  /* ── SLACK CARD ── */
+  #card {
+    position:absolute; inset:0; margin:auto;
+    width:1780px; height:1014px;
+    transform-style:preserve-3d;
+    border-radius:18px;
+    background:#fff;
+    box-shadow:
+      0 44px 96px rgba(64,38,74,0.24),
+      0 16px 38px rgba(64,38,74,0.16),
+      0 0 0 1px rgba(22,12,26,0.06);
+    display:flex; flex-direction:column;
+  }
+
+  /* dim veil — fades in for spotlight mode, sits between card surface & popped msg */
+  #dim { position:absolute; inset:0; background:#170d1f; opacity:0;
+    transform:translateZ(60px); pointer-events:none; }
+
+  /* ── TOP BAR ── */
+  #topbar { height:54px; flex-shrink:0; background:#3d0e3e;
+    display:flex; align-items:center; padding:0 14px; gap:10px; }
+  .tb-nav { display:flex; align-items:center; gap:6px; }
+  .tb-ic { width:30px; height:30px; border-radius:7px; display:flex;
+    align-items:center; justify-content:center; color:rgba(255,255,255,0.62); }
+  .tb-ic svg { display:block; }
+  #tb-search { flex:1; max-width:760px; margin:0 auto; height:32px;
+    background:#5b3a5c; border-radius:8px; display:flex; align-items:center;
+    gap:8px; padding:0 12px; color:rgba(255,255,255,0.62); font-size:13.5px; }
+  .tb-right { display:flex; align-items:center; gap:4px; margin-left:auto; }
+  #tb-wsavatar { width:30px; height:30px; border-radius:7px;
+    background:linear-gradient(135deg,#f6a3c8,#9a7bf0,#6fd0c8); }
+
+  /* ── BODY ── */
+  #body { flex:1; display:flex; transform-style:preserve-3d; }
+
+  /* RAIL */
+  #rail { width:68px; flex-shrink:0; background:#330b34;
+    display:flex; flex-direction:column; align-items:center;
+    padding-top:14px; gap:8px; }
+  #rail-ws { width:42px; height:42px; border-radius:12px; overflow:hidden;
+    background:#fff; }
+  #rail-ws img { width:100%; height:100%; object-fit:cover; }
+  .rail-btn { width:42px; height:42px; border-radius:11px;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    gap:3px; color:rgba(255,255,255,0.72); font-size:10px; font-weight:600; }
+  .rail-btn.active { background:rgba(255,255,255,0.16); }
+  .rail-glyph { width:21px; height:21px; border-radius:7px;
+    border:2px solid rgba(255,255,255,0.82); }
+  #rail-me { margin-top:auto; margin-bottom:14px; width:34px; height:34px;
+    border-radius:9px; background:linear-gradient(135deg,#3aa0ff,#7b6bff); }
+
+  /* SIDEBAR */
+  #sidebar { width:300px; flex-shrink:0;
+    background:linear-gradient(180deg,#532954 0%,#4a154b 100%);
+    display:flex; flex-direction:column; padding-top:6px; }
+  #sb-head { display:flex; align-items:center; justify-content:space-between;
+    padding:8px 16px 12px; }
+  #sb-title { font-size:19px; font-weight:800; color:#fff; letter-spacing:-0.02em; }
+  .sb-headic { display:flex; gap:6px; }
+  .sb-headbtn { width:26px; height:26px; border-radius:6px;
+    background:rgba(255,255,255,0.10); display:flex; align-items:center;
+    justify-content:center; color:rgba(255,255,255,0.85); font-size:13px; }
+  .sb-nav { padding:3px 0; }
+  .sb-item { display:flex; align-items:center; gap:11px; padding:5px 18px;
+    font-size:15px; color:rgba(255,255,255,0.78); }
+  .sb-item .ic { width:17px; text-align:center; opacity:0.85; font-size:14px; }
+  .sb-sec { padding:13px 18px 4px; font-size:13px; font-weight:600;
+    color:rgba(255,255,255,0.62); display:flex; align-items:center; gap:7px; }
+  .sb-sub { padding:2px 18px 6px 36px; font-size:13.5px;
+    color:rgba(255,255,255,0.48); }
+  .sb-chan { display:flex; align-items:center; gap:9px; padding:5px 12px;
+    margin:1px 8px; border-radius:7px; font-size:15px;
+    color:rgba(255,255,255,0.72); }
+  .sb-chan .hash { color:rgba(255,255,255,0.5); font-weight:500; }
+  .sb-chan .plus { color:rgba(255,255,255,0.5); width:15px; text-align:center; }
+  .sb-chan.active { background:#f9edff; color:#1d1c1d; font-weight:700; }
+  .sb-chan.active .hash { color:#1d1c1d; }
+  .sb-dm { display:flex; align-items:center; gap:9px; padding:4px 18px;
+    font-size:15px; color:rgba(255,255,255,0.72); }
+  .sb-dm .av { width:20px; height:20px; border-radius:5px; flex-shrink:0;
+    object-fit:cover; }
+  .sb-dm .dot { width:9px; height:9px; border-radius:50%;
+    border:2px solid #6a4f6b; flex-shrink:0; }
+  .sb-dm .dot.on { background:#2bac76; border-color:#2bac76; }
+  .sb-dm .badge { margin-left:auto; background:#cd2553; color:#fff;
+    font-size:12px; font-weight:700; border-radius:9px; padding:1px 7px; }
+
+  /* CHANNEL COLUMN */
+  #channel { flex:1; min-width:0; background:#fff;
+    display:flex; flex-direction:column; transform-style:preserve-3d; }
+  .col-head { height:58px; flex-shrink:0; border-bottom:1px solid #e6e6e6;
+    display:flex; align-items:center; padding:0 18px; gap:10px; }
+  .ch-title { display:flex; align-items:center; gap:6px; }
+  .ch-star { color:#aeaeb0; font-size:15px; }
+  .ch-hash { font-size:20px; color:#1d1c1d; font-weight:500; }
+  .ch-name { font-size:18px; font-weight:900; color:#1d1c1d;
+    letter-spacing:-0.01em; }
+  .ch-facepile { display:flex; align-items:center; margin-left:14px; }
+  .ch-facepile img { width:26px; height:26px; border-radius:6px;
+    border:2px solid #fff; margin-left:-6px; object-fit:cover; }
+  .ch-facepile .cnt { margin-left:6px; font-size:13px; font-weight:600;
+    color:#5b5b5d; }
+  .ch-headright { margin-left:auto; display:flex; align-items:center; gap:8px; }
+  .ch-huddle { display:flex; align-items:center; gap:7px; height:30px;
+    padding:0 10px; border:1px solid #dcdcdc; border-radius:8px;
+    font-size:13.5px; color:#3b3b3b; }
+  .ch-hic { width:30px; height:30px; border-radius:7px; display:flex;
+    align-items:center; justify-content:center; color:#5b5b5d; font-size:15px; }
+  .ch-tabs { height:42px; flex-shrink:0; border-bottom:1px solid #e6e6e6;
+    display:flex; align-items:center; padding:0 18px; gap:4px; }
+  .ch-tab { display:flex; align-items:center; gap:6px; padding:0 11px;
+    height:30px; font-size:14px; color:#5b5b5d; border-radius:7px; }
+  .ch-tab.active { color:#1d1c1d; font-weight:600; }
+  .ch-tabunder { height:2px; background:#1d1c1d; width:84px; margin:0 0 0 18px; }
+
+  /* MESSAGE LIST */
+  #msglist { flex:1; padding:12px 8px 8px; transform-style:preserve-3d;
+    display:flex; flex-direction:column; }
+  .daydiv { display:flex; align-items:center; gap:12px; margin:6px 18px 8px; }
+  .daydiv .ln { flex:1; height:1px; background:#e6e6e6; }
+  .daydiv .pill { font-size:12.5px; font-weight:700; color:#5b5b5d;
+    border:1px solid #e6e6e6; border-radius:14px; padding:3px 13px; }
+
+  /* MESSAGE — also the pop-out capsule */
+  .msg { display:flex; gap:13px; padding:11px 15px; align-items:flex-start;
+    margin:3px 8px; border-radius:16px; transform-style:preserve-3d;
+    background:rgba(255,255,255,0); }
+  .msg-av { width:40px; height:40px; border-radius:9px; flex-shrink:0;
+    object-fit:cover; margin-top:1px; }
+  .msg-main { flex:1; min-width:0; }
+  .msg-head { display:flex; align-items:baseline; gap:9px; margin-bottom:2px; }
+  .msg-name { font-size:15px; font-weight:800; color:#1d1c1d; }
+  .msg-time { font-size:12px; color:#6b6b6d; }
+  .msg-app { font-size:10px; font-weight:700; color:#3b3b3b;
+    background:#e8e8e8; padding:1px 5px; border-radius:3px; letter-spacing:0.04em; }
+  .msg-body { font-size:15px; color:#1d1c1d; line-height:1.48;
+    clip-path:inset(0 100% 0 0); }
+  .mono { font-family:"JetBrains Mono","SF Mono",monospace; font-size:12.5px;
+    background:#f4f3f4; border:1px solid #e6e4e6; border-radius:4px;
+    padding:1px 5px; color:#1d1c1d; }
+  .mention { background:#e8f3fc; color:#1264a3; font-weight:600;
+    border-radius:4px; padding:1px 4px; }
+  .reacts { display:flex; gap:6px; margin-top:6px; opacity:0; }
+  .react { display:flex; align-items:center; gap:5px; height:24px;
+    padding:0 8px; background:#f6f6f6; border:1px solid #e6e6e6;
+    border-radius:13px; font-size:12.5px; color:#5b5b5d; }
+  .react.on { background:#e8f3fc; border-color:#acd2ee; color:#1264a3; }
+  .threadref { display:flex; align-items:center; gap:8px; margin-top:7px;
+    padding:3px 8px 3px 3px; border-radius:9px; width:fit-content; opacity:0; }
+  .threadref img { width:24px; height:24px; border-radius:6px; }
+  .threadref .rep { font-size:13px; font-weight:700; color:#1264a3; }
+  .threadref .last { font-size:12.5px; color:#6b6b6d; }
+
+  /* COMPOSER */
+  .composer { margin:6px 18px 16px; border:1px solid #d6d6d6;
+    border-radius:10px; flex-shrink:0; }
+  .comp-tools { display:flex; align-items:center; gap:3px; padding:7px 8px;
+    border-bottom:1px solid #ededed; color:#7a7a7c; }
+  .comp-tool { width:26px; height:24px; display:flex; align-items:center;
+    justify-content:center; font-size:13px; border-radius:5px; }
+  .comp-sep { width:1px; height:16px; background:#e2e2e2; margin:0 4px; }
+  .comp-input { padding:11px 14px; font-size:14.5px; color:#9a9a9c; }
+  .comp-bottom { display:flex; align-items:center; gap:2px; padding:6px 8px; }
+  .comp-bic { width:28px; height:26px; display:flex; align-items:center;
+    justify-content:center; color:#7a7a7c; font-size:14px; }
+  .comp-send { margin-left:auto; width:30px; height:26px; border-radius:6px;
+    display:flex; align-items:center; justify-content:center; color:#bdbdbd; }
+
+  /* THREAD PANEL */
+  #thread { width:540px; flex-shrink:0; background:#fff;
+    border-left:1px solid #e6e6e6; display:flex; flex-direction:column;
+    transform-style:preserve-3d; }
+  .th-head { height:58px; flex-shrink:0; border-bottom:1px solid #e6e6e6;
+    display:flex; align-items:center; padding:0 16px; gap:9px; }
+  .th-title { font-size:17px; font-weight:900; color:#1d1c1d; }
+  .th-sub { font-size:14px; color:#6b6b6d; }
+  .th-x { margin-left:auto; color:#6b6b6d; font-size:17px; }
+  #th-body { flex:1; padding:14px 4px 6px; transform-style:preserve-3d; }
+  .th-img { margin:8px 0 4px 56px; opacity:0; }
+  .th-imglabel { font-size:13px; color:#5b5b5d; margin-bottom:6px;
+    display:flex; align-items:center; gap:5px; }
+  .th-thumb { width:210px; height:138px; border-radius:9px;
+    border:1px solid #e0e0e0; overflow:hidden;
+    background:linear-gradient(150deg,#2a2336,#171320);
+    display:flex; align-items:center; justify-content:center; }
+  .th-thumb .mini { width:150px; height:88px; border-radius:6px;
+    background:linear-gradient(135deg,#3b3450,#221d30);
+    box-shadow:0 4px 14px rgba(0,0,0,0.4); }
+  #th-reacts { margin:6px 0 0 56px; opacity:0; }
+  .th-repdiv { display:flex; align-items:center; gap:12px; margin:14px 18px 8px;
+    opacity:0; }
+  .th-repdiv .ln { flex:1; height:2px; background:#d0cdd4; border-radius:2px; }
+  .th-repdiv .lbl { font-size:13px; font-weight:600; color:#6b6b6d; }
+
+  /* FARFIELD WORKING-ON-IT CARD */
+  #th-working { overflow:hidden; opacity:0; }
+  .work-card { display:flex; align-items:center; gap:11px;
+    border:1px solid #e3e0e6; border-radius:11px; padding:14px 16px;
+    background:#fcfbfd; }
+  .spinner { width:21px; height:21px; border-radius:50%;
+    border:2.6px solid rgba(139,122,246,0.22);
+    border-top-color:#8b7af6; flex-shrink:0; }
+  .work-label { font-size:15px; font-weight:700; color:#6b3fa0; flex:1; }
+  .work-chev { color:#9a9a9c; font-size:14px; }
+
+  /* RCA */
+  .rca { margin-top:2px; }
+  .rca p { font-size:14.5px; color:#1d1c1d; line-height:1.5; margin-top:9px;
+    clip-path:inset(0 100% 0 0); }
+  .rca p:first-child { margin-top:0; }
+  .rca .sub { padding-left:6px; }
+
+  /* ── TYPING INDICATOR ── */
+  #typing-ff { display:flex; align-items:center; gap:10px;
+    padding:6px 16px 6px; opacity:0; }
+  .typing-av { width:28px; height:28px; border-radius:7px; flex-shrink:0; }
+  .typing-dots { display:flex; align-items:center; gap:4px;
+    background:#f1f0f1; border-radius:12px; padding:8px 12px; }
+  .tdot { width:8px; height:8px; border-radius:50%;
+    background:#9a9a9c; display:inline-block; }
+  .typing-label { font-size:13px; color:#6b6b6d; font-style:italic; }
+
+  .replybox { margin:8px 16px 16px; border:1px solid #d6d6d6;
+    border-radius:10px; flex-shrink:0; }
+  .rb-also { display:flex; align-items:center; gap:8px; padding:8px 14px 2px;
+    font-size:13px; color:#5b5b5d; }
+  .rb-check { width:15px; height:15px; border:1.5px solid #b9b9b9;
+    border-radius:3px; }
+</style>
+</head>
+<body>
+
+<div id="root"
+  data-composition-id="slack-v2"
+  data-start="0" data-duration="20" data-width="1920" data-height="1080">
+
+  <div id="bg"></div>
+  <div id="scrim"></div>
+
+  <div id="stage">
+    <div id="camera">
+      <div id="card">
+        <div id="dim"></div>
+
+        <!-- TOP BAR -->
+        <div id="topbar">
+          <div class="tb-nav">
+            <div class="tb-ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 3L5 8l5 5"/></svg></div>
+            <div class="tb-ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 3l5 5-5 5"/></svg></div>
+            <div class="tb-ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6"/><path d="M8 5v3l2 1.5"/></svg></div>
+          </div>
+          <div id="tb-search">
+            <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="6" cy="6" r="4.3"/><path d="M9.3 9.3L13 13"/></svg>
+            Search Bloominco
+          </div>
+          <div class="tb-right">
+            <div class="tb-ic"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="6.5"/><path d="M8 11.5v.01M8 4.5c1.4 0 2.2.9 2.2 2 0 1.4-2.2 1.5-2.2 3"/></svg></div>
+            <div id="tb-wsavatar"></div>
+          </div>
+        </div>
+
+        <!-- BODY -->
+        <div id="body">
+
+          <!-- RAIL -->
+          <div id="rail">
+            <div id="rail-ws"><img src="../assets_v2/workspace_icon.png" alt="" /></div>
+            <div class="rail-btn active"><div class="rail-glyph"></div>Home</div>
+            <div class="rail-btn"><div style="font-size:18px;letter-spacing:1px;">•••</div>More</div>
+            <div id="rail-me"></div>
+          </div>
+
+          <!-- SIDEBAR -->
+          <div id="sidebar">
+            <div id="sb-head">
+              <div id="sb-title">Bloominco</div>
+              <div class="sb-headic">
+                <div class="sb-headbtn">⚙</div>
+                <div class="sb-headbtn">✎</div>
+              </div>
+            </div>
+            <div class="sb-nav">
+              <div class="sb-item"><span class="ic">💬</span>Threads</div>
+              <div class="sb-item"><span class="ic">🎧</span>Huddles</div>
+              <div class="sb-item"><span class="ic">📖</span>Directories</div>
+              <div class="sb-item"><span class="ic">🚀</span>Set up your Slack</div>
+            </div>
+            <div class="sb-sec">▸ Starred</div>
+            <div class="sb-sub">Drag and drop important stuff here</div>
+            <div class="sb-sec">▾ Channels</div>
+            <div class="sb-chan active"><span class="hash">#</span> all-bloominco</div>
+            <div class="sb-chan"><span class="plus">+</span> image-filters-ideasdump</div>
+            <div class="sb-chan"><span class="plus">+</span> dev-end</div>
+            <div class="sb-chan"><span class="plus">+</span> creatives-team-reps</div>
+            <div class="sb-chan"><span class="plus">+</span> image-editor</div>
+            <div class="sb-chan"><span class="plus">+</span> dreamteam</div>
+            <div class="sb-chan"><span class="plus">+</span> Add channels</div>
+            <div class="sb-sec">▾ Direct messages</div>
+            <div class="sb-dm"><span class="dot on"></span> Selena1935 <span class="badge">8</span></div>
+            <div class="sb-dm"><img class="av" src="../assets_v2/av_natalie.png" alt=""> Natalie Mirren <span class="badge">10</span></div>
+            <div class="sb-dm"><img class="av" src="../assets_v2/av_jonathan.png" alt=""> Jonathan S White <span class="badge">7</span></div>
+            <div class="sb-dm"><img class="av" src="../assets_v2/av_morgana.png" alt=""> Morgana Richards</div>
+            <div class="sb-dm"><img class="av" src="../assets_v2/av_derick.png" alt=""> Derick Birmingham</div>
+            <div class="sb-dm"><span class="dot"></span> + Invite people</div>
+          </div>
+
+          <!-- CHANNEL COLUMN -->
+          <div id="channel">
+            <div class="col-head">
+              <div class="ch-title">
+                <span class="ch-star">☆</span>
+                <span class="ch-hash">#</span>
+                <span class="ch-name">all-bloominco</span>
+              </div>
+              <div class="ch-facepile">
+                <img src="../assets_v2/av_morgana.png" alt="">
+                <img src="../assets_v2/av_natalie.png" alt="">
+                <img src="../assets_v2/av_derick.png" alt="">
+                <img src="../assets_v2/av_jonathan.png" alt="">
+                <span class="cnt">10</span>
+              </div>
+              <div class="ch-headright">
+                <div class="ch-huddle">🎧 Huddle ▾</div>
+                <div class="ch-hic">🔔</div>
+                <div class="ch-hic">🔍</div>
+                <div class="ch-hic">⋮</div>
+              </div>
+            </div>
+            <div class="ch-tabs">
+              <div class="ch-tab active">💬 Messages</div>
+              <div class="ch-tab">📕 Company handbook</div>
+              <div class="ch-tab">🗂 Files</div>
+              <div class="ch-tab">+</div>
+            </div>
+            <div class="ch-tabunder"></div>
+
+            <div id="msglist">
+              <div class="daydiv"><div class="ln"></div><div class="pill">Today</div><div class="ln"></div></div>
+
+              <div class="msg" id="m-morgana">
+                <img class="msg-av" src="../assets_v2/av_morgana.png" alt="">
+                <div class="msg-main">
+                  <div class="msg-head"><span class="msg-name">Morgana Richards</span><span class="msg-time">7:47 PM</span></div>
+                  <div class="msg-body">Support just escalated — new users are hitting a blank screen on <span class="mono">/signup</span>. Sentry's spiking too.</div>
+                  <div class="reacts"><span class="react">😭 4</span></div>
+                </div>
+              </div>
+
+
+<div class="msg" id="m-jonathan">
+                <img class="msg-av" src="../assets_v2/av_jonathan.png" alt="">
+                <div class="msg-main">
+                  <div class="msg-head"><span class="msg-name">Jonathan S White</span><span class="msg-time">7:57 PM</span></div>
+                  <div class="msg-body">on it — pinging <span class="mention">@Farfield</span></div>
+                  <div class="reacts"><span class="react">🚀 1</span><span class="react">❤️ 2</span><span class="react" id="react-eyes" style="opacity:0;">👀 1</span></div>
+                  <div class="threadref">
+                    <img src="../logo.png" alt="">
+                    <span class="rep">2 replies</span>
+                    <span class="last">Last reply just now</span>
+                  </div>
+                </div>
+              </div>
+              <!-- Farfield typing indicator -->
+              <div id="typing-ff">
+                <img src="../logo.png" alt="" class="typing-av">
+                <div class="typing-dots">
+                  <span class="tdot" id="dot1"></span>
+                  <span class="tdot" id="dot2"></span>
+                  <span class="tdot" id="dot3"></span>
+                </div>
+                <span class="typing-label">Farfield is typing…</span>
+              </div>
+            </div>
+
+            <div class="composer">
+              <div class="comp-tools">
+                <div class="comp-tool" style="font-weight:800;">B</div>
+                <div class="comp-tool" style="font-style:italic;">I</div>
+                <div class="comp-tool" style="text-decoration:underline;">U</div>
+                <div class="comp-tool" style="text-decoration:line-through;">S</div>
+                <div class="comp-sep"></div>
+                <div class="comp-tool">🔗</div>
+                <div class="comp-tool">≣</div>
+                <div class="comp-tool">•≣</div>
+                <div class="comp-sep"></div>
+                <div class="comp-tool">‹›</div>
+                <div class="comp-tool">▭</div>
+              </div>
+              <div class="comp-input">Message #all-bloominco</div>
+              <div class="comp-bottom">
+                <div class="comp-bic">＋</div>
+                <div class="comp-bic" style="text-decoration:underline;">Aa</div>
+                <div class="comp-bic">☺</div>
+                <div class="comp-bic">@</div>
+                <div class="comp-bic">⋯</div>
+                <div class="comp-send">➤</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- THREAD PANEL -->
+          <div id="thread">
+            <div class="th-head">
+              <span class="th-title">Thread</span>
+              <span class="th-sub"># all-bloominco</span>
+              <span class="th-x">⋮</span>
+            </div>
+            <div id="th-body">
+              <div class="msg" id="th-jonathan">
+                <img class="msg-av" src="../assets_v2/av_jonathan.png" alt="">
+                <div class="msg-main">
+                  <div class="msg-head"><span class="msg-name">Jonathan S White</span><span class="msg-time">12:25 PM</span></div>
+                  <div class="msg-body"><span class="mention">@Farfield</span> <span class="mono">/signup</span> is throwing in prod — looks like an auth context race on first render. Can you triage and ship a fix?</div>
+                </div>
+              </div>
+              <div class="th-img">
+                <div class="th-imglabel">🖼 image.png ▾</div>
+                <div class="th-thumb"><div class="mini"></div></div>
+              </div>
+              <div id="th-reacts" class="reacts" style="opacity:0;"><span class="react on">✅ 1</span><span class="react">☺＋</span></div>
+
+              <div class="th-repdiv"><span class="lbl">2 replies</span><div class="ln"></div></div>
+
+              <div class="msg" id="th-farfield">
+                <img class="msg-av" src="../logo.png" alt="">
+                <div class="msg-main">
+                  <div class="msg-head"><span class="msg-name">Farfield</span><span class="msg-app">APP</span><span class="msg-time">12:25 PM</span></div>
+                  <div id="th-working">
+                    <div class="work-card">
+                      <div class="spinner"></div>
+                      <div class="work-label">Farfield is working on it</div>
+                      <div class="work-chev">▾</div>
+                    </div>
+                  </div>
+                  <div class="rca">
+                    <p>👀 Reproduced. <span class="mono">SignupPage</span> reads <span class="mono">useAuth().session</span> before AuthProvider hydrates — session is undefined on cold loads, so <span class="mono">.user</span> throws on first render.</p>
+                    <p>🧬 Regressed in <span class="mention">#4812</span> ("split onboarding state from auth context").</p>
+                    <p>🔧 Fix (PR <span class="mention">#4831</span>):</p>
+                    <p class="sub">– Defer onboarding-state init until AuthProvider reports ready</p>
+                    <p class="sub">– Null-safe access on <span class="mono">session?.user</span></p>
+                    <p class="sub">– Email + OAuth flows unchanged</p>
+                    <p>✅ Verified: <span class="mono">pnpm test:auth</span> + Playwright signup specs pass · <span class="mono">/signup</span> loads in ~1.1s · 0 new Sentry events in 15 min</p>
+                    <p>🚀 Merging on green.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div class="replybox">
+              <div class="comp-tools">
+                <div class="comp-tool" style="font-weight:800;">B</div>
+                <div class="comp-tool" style="font-style:italic;">I</div>
+                <div class="comp-tool" style="text-decoration:underline;">U</div>
+                <div class="comp-tool" style="text-decoration:line-through;">S</div>
+                <div class="comp-sep"></div>
+                <div class="comp-tool">🔗</div>
+                <div class="comp-tool">≣</div>
+                <div class="comp-tool">•≣</div>
+                <div class="comp-sep"></div>
+                <div class="comp-tool">‹›</div>
+              </div>
+              <div class="comp-input">Reply…</div>
+              <div class="rb-also"><div class="rb-check"></div>Also send to <b style="color:#1d1c1d;margin-left:2px;">#all-bloominco</b></div>
+              <div class="comp-bottom">
+                <div class="comp-bic">＋</div>
+                <div class="comp-bic" style="text-decoration:underline;">Aa</div>
+                <div class="comp-bic">☺</div>
+                <div class="comp-bic">@</div>
+                <div class="comp-bic">⋯</div>
+                <div class="comp-send">➤</div>
+              </div>
+            </div>
+          </div>
+
+        </div><!-- /body -->
+      </div><!-- /card -->
+    </div><!-- /camera -->
+  </div><!-- /stage -->
+</div><!-- /root -->
+
+<script>
+window.__timelines = window.__timelines || {};
+var tl = gsap.timeline({ paused: true });
+
+var CAP_SHADOW = [
+  "0 2px 4px rgba(0,0,0,0.06)",
+  "0 8px 18px rgba(40,22,52,0.13)",
+  "0 22px 44px rgba(40,22,52,0.20)",
+  "0 44px 80px rgba(40,22,52,0.18)",
+  "0 0 0 1.5px rgba(180,150,210,0.22)"
+].join(", ");
+var SETTLED_SHADOW = [
+  "0 1px 3px rgba(0,0,0,0.05)",
+  "0 4px 12px rgba(40,22,52,0.09)",
+  "0 0 0 1px rgba(180,150,210,0.10)"
+].join(", ");
+var NO_SHADOW = "0 0px 0px rgba(40,22,52,0)";
+
+// ── initial states ──
+tl.set("#card",      { y:1320, scale:1.035 }, 0);
+tl.set("#camera",    { scale:1, x:0, y:0 }, 0);
+tl.set("#thread",    { x:560, opacity:0 }, 0);
+tl.set("#typing-ff", { opacity:0 }, 0);
+tl.set(["#m-morgana","#m-jonathan",
+        "#th-jonathan","#th-farfield"], { opacity:0 }, 0);
+tl.set("#react-eyes",  { opacity:0 }, 0);
+tl.set(["#dot1","#dot2","#dot3"], { y:0 }, 0);
+
+// ── helpers ──
+function capIn(id, t) {
+  tl.fromTo("#"+id,
+    { opacity:0, y:14 },
+    { opacity:1, y:0, duration:0.48, ease:"expo.out" }, t);
+  tl.fromTo("#"+id,
+    { backgroundColor:"rgba(255,255,255,0)", boxShadow:NO_SHADOW },
+    { backgroundColor:"rgba(255,255,255,1)", boxShadow:CAP_SHADOW,
+      duration:0.48, ease:"power3.out" }, t);
+}
+function capSettle(id, t) {
+  tl.to("#"+id, { backgroundColor:"rgba(255,255,255,0)", boxShadow:SETTLED_SHADOW,
+      duration:0.50, ease:"power2.inOut" }, t);
+}
+function wipe(sel, t, d) {
+  tl.fromTo(sel, { clipPath:"inset(0 100% 0 0)" },
+    { clipPath:"inset(0 0% 0 0)", duration:d, ease:"none" }, t);
+}
+function fadeIn(sel, t, d) {
+  tl.fromTo(sel, { opacity:0, y:7 },
+    { opacity:1, y:0, duration:d||0.32, ease:"power2.out" }, t);
+}
+
+// dot bounce helper — sequential stagger through the three dots
+function dotBounce(startT) {
+  for (var i = 0; i < 3; i++) {
+    var id = "#dot" + (i + 1);
+    tl.to(id, { y:-6, duration:0.18, ease:"power2.out" }, startT + i*0.16);
+    tl.to(id, { y:0,  duration:0.18, ease:"bounce.out"  }, startT + i*0.16 + 0.18);
+  }
+}
+
+// ════ ACT 1 — ENTRANCE (card slides up from bottom) ════
+tl.fromTo("#card",
+  { y:1320, scale:1.035 },
+  { y:0, scale:1, duration:1.2, ease:"expo.out" }, 0.1);
+
+// ════ ACT 2 — ZOOM IN (sidebar + rail fade, camera centers on channel) ════
+tl.to(["#rail","#sidebar"], { opacity:0, duration:0.70, ease:"power2.inOut" }, 1.85);
+tl.to("#camera", { scale:1.5, x:0, duration:1.05, ease:"power3.inOut" }, 1.85);
+tl.to("#card",   { z:-95, duration:1.05, ease:"power3.inOut" }, 1.85);
+
+// ════ ACT 3 — MORGANA'S MESSAGE types in ════
+capIn("m-morgana", 3.10);
+wipe("#m-morgana .msg-body", 3.38, 0.70);   // typewriter reveal
+fadeIn("#m-morgana .reacts", 4.14, 0.28);
+capSettle("m-morgana", 4.34);
+
+// ════ ACT 4 — JONATHAN types & pings @Farfield ════
+capIn("m-jonathan", 4.68);
+wipe("#m-jonathan .msg-body", 4.96, 0.54);  // typewriter reveal
+// @Farfield mention pulse — "oh it's been tagged"
+tl.to("#m-jonathan .mention",
+  { scale:1.14, backgroundColor:"#bfe0f7", duration:0.20,
+    yoyo:true, repeat:1, ease:"power2.out" }, 5.58);
+fadeIn("#m-jonathan .reacts", 5.82, 0.28);
+capSettle("m-jonathan", 6.02);
+
+// ════ ACT 5 — 👀 reaction pops (Farfield reacts to the mention) ════
+tl.fromTo("#react-eyes",
+  { opacity:0, scale:0.4 },
+  { opacity:1, scale:1, duration:0.36, ease:"back.out(2.2)" }, 6.20);
+
+// ════ ACT 6 — "Farfield is typing…" indicator ════
+fadeIn("#typing-ff", 6.62, 0.30);
+// 4 bounce cycles over ~1.8s
+dotBounce(6.90);
+dotBounce(7.35);
+dotBounce(7.80);
+dotBounce(8.25);
+
+// ════ ACT 7 — THREAD OPENS, camera pans to thread ════
+// threadref appears just as thread slides in (Farfield replied)
+fadeIn("#m-jonathan .threadref", 8.50, 0.30);
+tl.to("#typing-ff", { opacity:0, duration:0.25 }, 8.52);
+tl.to("#thread",    { x:0, opacity:1, duration:0.58, ease:"power3.out" }, 8.60);
+tl.to("#camera",    { x:-915, duration:1.30, ease:"power2.inOut" }, 8.70);
+
+// ════ ACT 8 — THREAD: Jonathan's request ════
+capIn("th-jonathan", 10.18);
+wipe("#th-jonathan .msg-body", 10.48, 0.74);
+fadeIn(".th-img",    11.28, 0.38);
+fadeIn("#th-reacts", 11.60, 0.28);
+capSettle("th-jonathan", 11.80);
+fadeIn(".th-repdiv", 12.00, 0.28);
+
+// ════ ACT 9 — FARFIELD: working-on-it → full RCA ════
+capIn("th-farfield", 12.38);
+tl.fromTo("#th-working", { opacity:0, height:0 },
+  { opacity:1, height:50, duration:0.38, ease:"power2.out" }, 12.62);
+tl.to(".spinner", { rotation:1800, duration:3.0, ease:"none" }, 12.66);
+tl.to("#th-working", { height:0, opacity:0, marginBottom:0, duration:0.40,
+  ease:"power2.inOut" }, 14.76);
+tl.to("#th-body", { y:-300, duration:4.8, ease:"none" }, 15.00);
+// RCA typewriter wipes
+wipe("#th-farfield .rca p:nth-child(1)", 15.10, 0.70);
+wipe("#th-farfield .rca p:nth-child(2)", 15.84, 0.44);
+wipe("#th-farfield .rca p:nth-child(3)", 16.30, 0.30);
+wipe("#th-farfield .rca p:nth-child(4)", 16.62, 0.40);
+wipe("#th-farfield .rca p:nth-child(5)", 17.04, 0.40);
+wipe("#th-farfield .rca p:nth-child(6)", 17.46, 0.40);
+wipe("#th-farfield .rca p:nth-child(7)", 17.88, 0.68);
+wipe("#th-farfield .rca p:nth-child(8)", 18.58, 0.36);
+tl.to("#th-farfield", {}, 20.0);
+
+window.__timelines["slack-v2"] = tl;
+
+if (!window.__hf) {
+  tl.repeat(-1).repeatDelay(0.8).play();
+}
+</script>
+</body>
+</html>
